@@ -1,0 +1,11 @@
+table_name: shippers
+source:
+  file: northwind.Shippers.csv
+  format: csv
+target:
+  database: bronze
+  table: shippers
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - ShipperID

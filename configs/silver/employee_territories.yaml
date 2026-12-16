@@ -1,0 +1,16 @@
+table_name: employee_territories
+
+source:
+  database: bronze
+  table: employee_territories
+
+target:
+  database: silver
+  table: employee_territories
+
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - validate_composite_primary_key
+    - validate_foreign_keys

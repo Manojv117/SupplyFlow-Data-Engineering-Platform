@@ -1,0 +1,13 @@
+table_name: shippers
+source:
+  database: bronze
+  table: shippers
+target:
+  database: silver
+  table: shippers
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls
+    - validate_primary_key

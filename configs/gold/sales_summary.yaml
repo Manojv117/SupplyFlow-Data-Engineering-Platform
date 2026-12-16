@@ -1,0 +1,14 @@
+table_name: sales_summary
+target:
+  database: gold
+  table: sales_summary
+sources:
+  - silver.orders
+  - silver.order_details
+grain:
+  - order_date
+metrics:
+  - total_orders
+  - total_quantity
+  - gross_revenue
+  - net_revenue

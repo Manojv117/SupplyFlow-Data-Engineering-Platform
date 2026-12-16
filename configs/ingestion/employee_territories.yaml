@@ -1,0 +1,15 @@
+table_name: employee_territories
+
+source:
+  file: northwind.EmployeeTerritories.csv
+  format: csv
+
+target:
+  database: bronze
+  table: employee_territories
+
+ingestion:
+  mode: full_refresh
+  primary_key:
+    - EmployeeID
+    - TerritoryID

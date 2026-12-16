@@ -1,0 +1,11 @@
+table_name: customers
+source:
+  file: northwind.Customers.csv
+  format: csv
+target:
+  database: bronze
+  table: customers
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - CustomerID

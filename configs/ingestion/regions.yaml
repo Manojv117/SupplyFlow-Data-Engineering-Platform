@@ -1,0 +1,11 @@
+table_name: regions
+source:
+  file: northwind.Regions.csv
+  format: csv
+target:
+  database: bronze
+  table: regions
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - RegionID

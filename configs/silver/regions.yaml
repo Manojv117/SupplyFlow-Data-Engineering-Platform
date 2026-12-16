@@ -1,0 +1,13 @@
+table_name: regions
+source:
+  database: bronze
+  table: regions
+target:
+  database: silver
+  table: regions
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls
+    - validate_primary_key

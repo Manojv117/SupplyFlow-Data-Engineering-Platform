@@ -1,0 +1,15 @@
+table_name: orders
+source:
+  file: northwind.Orders.csv
+  format: csv
+target:
+  database: bronze
+  table: orders
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - OrderID
+metadata:
+  tenant_column: organization_id
+  ingestion_timestamp: _ingested_at
+  source_column: _source_file

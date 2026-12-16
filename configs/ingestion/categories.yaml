@@ -1,0 +1,11 @@
+table_name: categories
+source:
+  file: northwind.Categories.csv
+  format: csv
+target:
+  database: bronze
+  table: categories
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - CategoryID

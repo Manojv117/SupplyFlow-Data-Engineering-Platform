@@ -1,0 +1,12 @@
+table_name: order_details
+source:
+  file: northwind.Order Details.csv
+  format: csv
+target:
+  database: bronze
+  table: order_details
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - OrderID
+  - ProductID

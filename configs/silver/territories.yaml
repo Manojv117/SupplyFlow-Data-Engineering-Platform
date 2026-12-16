@@ -1,0 +1,14 @@
+table_name: territories
+source:
+  database: bronze
+  table: territories
+target:
+  database: silver
+  table: territories
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls
+    - validate_primary_key
+    - validate_foreign_keys

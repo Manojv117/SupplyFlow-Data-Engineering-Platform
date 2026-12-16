@@ -1,0 +1,18 @@
+
+table_name: orders
+
+source:
+  database: bronze
+  table: orders
+
+target:
+  database: silver
+  table: orders
+
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls
+    - convert_dates
+    - validate_primary_key

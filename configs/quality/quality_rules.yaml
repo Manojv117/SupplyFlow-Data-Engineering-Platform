@@ -1,0 +1,110 @@
+
+quality_framework:
+  name: supplyflow_data_quality
+  description: Configuration-driven data quality and tenant validation
+
+  layers:
+    bronze:
+      database: bronze
+      tables:
+        categories:
+          primary_key: [CategoryID]
+        customers:
+          primary_key: [CustomerID]
+        employees:
+          primary_key: [EmployeeID]
+        employee_territories:
+          primary_key: [EmployeeID, TerritoryID]
+        order_details:
+          primary_key: [OrderID, ProductID]
+        orders:
+          primary_key: [OrderID]
+        products:
+          primary_key: [ProductID]
+        regions:
+          primary_key: [RegionID]
+        shippers:
+          primary_key: [ShipperID]
+        suppliers:
+          primary_key: [SupplierID]
+        territories:
+          primary_key: [TerritoryID]
+
+    silver:
+      database: silver
+      tables:
+        categories:
+          primary_key: [CategoryID]
+        customers:
+          primary_key: [CustomerID]
+        employees:
+          primary_key: [EmployeeID]
+        employee_territories:
+          primary_key: [EmployeeID, TerritoryID]
+        order_details:
+          primary_key: [OrderID, ProductID]
+        orders:
+          primary_key: [OrderID]
+        products:
+          primary_key: [ProductID]
+        regions:
+          primary_key: [RegionID]
+        shippers:
+          primary_key: [ShipperID]
+        suppliers:
+          primary_key: [SupplierID]
+        territories:
+          primary_key: [TerritoryID]
+
+    gold:
+      database: gold
+      tables:
+        sales_summary:
+          primary_key: [order_date]
+        product_performance:
+          primary_key: [product_id]
+        customer_summary:
+          primary_key: [customer_id]
+
+  tenant_validation:
+    mapping_table: metadata.customer_tenant_map
+    customer_table: silver.customers
+    rules:
+      - name: customer_tenant_mapping_coverage
+        description: Every Silver customer must have a tenant mapping
+        sql: >
+          SELECT count()
+          FROM silver.customers c
+          LEFT ANTI JOIN metadata.customer_tenant_map m
+          ON c.CustomerID = m.CustomerID
+
+      - name: duplicate_customer_tenant_mapping
+        description: Each customer must have only one tenant mapping
+        sql: >
+          SELECT count()
+          FROM (
+            SELECT CustomerID
+            FROM metadata.customer_tenant_map
+            GROUP BY CustomerID
+            HAVING count() > 1
+          )
+
+      - name: order_tenant_relationship
+        description: Every order must resolve to a mapped customer
+        sql: >
+          SELECT count()
+          FROM silver.orders o
+          LEFT ANTI JOIN metadata.customer_tenant_map m
+          ON o.CustomerID = m.CustomerID
+          WHERE o.CustomerID IS NOT NULL
+
+      - name: order_detail_tenant_relationship
+        description: Every order detail must resolve through its order to a mapped customer
+        sql: >
+          SELECT count()
+          FROM silver.order_details d
+          INNER JOIN silver.orders o
+          ON d.OrderID = o.OrderID
+          LEFT ANTI JOIN metadata.customer_tenant_map m
+          ON o.CustomerID = m.CustomerID
+          WHERE o.CustomerID IS NOT NULL

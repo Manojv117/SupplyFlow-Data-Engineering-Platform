@@ -1,0 +1,16 @@
+table_name: product_performance
+target:
+  database: gold
+  table: product_performance
+sources:
+  - silver.products
+  - silver.categories
+  - silver.order_details
+grain:
+  - product_id
+  - product_name
+metrics:
+  - total_quantity_sold
+  - total_orders
+  - gross_revenue
+  - net_revenue

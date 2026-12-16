@@ -1,0 +1,11 @@
+table_name: employees
+source:
+  file: northwind.Employees.csv
+  format: csv
+target:
+  database: bronze
+  table: employees
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - EmployeeID

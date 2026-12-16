@@ -1,0 +1,16 @@
+table_name: employees
+
+source:
+  database: bronze
+  table: employees
+
+target:
+  database: silver
+  table: employees
+
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls
+    - validate_primary_key

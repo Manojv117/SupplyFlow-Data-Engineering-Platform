@@ -1,0 +1,16 @@
+table_name: customer_summary
+target:
+  database: gold
+  table: customer_summary
+sources:
+  - silver.customers
+  - silver.orders
+  - silver.order_details
+grain:
+  - customer_id
+metrics:
+  - total_orders
+  - total_items_purchased
+  - total_spent
+  - first_order_date
+  - last_order_date

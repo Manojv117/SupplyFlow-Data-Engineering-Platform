@@ -1,0 +1,11 @@
+table_name: suppliers
+source:
+  file: northwind.Suppliers.csv
+  format: csv
+target:
+  database: bronze
+  table: suppliers
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - SupplierID

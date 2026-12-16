@@ -1,0 +1,11 @@
+table_name: territories
+source:
+  file: northwind.Territories.csv
+  format: csv
+target:
+  database: bronze
+  table: territories
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - TerritoryID

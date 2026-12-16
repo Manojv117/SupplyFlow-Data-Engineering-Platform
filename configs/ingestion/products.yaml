@@ -1,0 +1,11 @@
+table_name: products
+source:
+  file: northwind.Products.csv
+  format: csv
+target:
+  database: bronze
+  table: products
+ingestion:
+  mode: full_refresh
+  primary_key:
+  - ProductID

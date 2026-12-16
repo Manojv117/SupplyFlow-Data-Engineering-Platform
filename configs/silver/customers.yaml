@@ -1,0 +1,16 @@
+
+table_name: customers
+
+source:
+  database: bronze
+  table: customers
+
+target:
+  database: silver
+  table: customers
+
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls

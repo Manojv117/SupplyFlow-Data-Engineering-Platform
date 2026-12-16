@@ -1,0 +1,13 @@
+table_name: suppliers
+source:
+  database: bronze
+  table: suppliers
+target:
+  database: silver
+  table: suppliers
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls
+    - validate_primary_key

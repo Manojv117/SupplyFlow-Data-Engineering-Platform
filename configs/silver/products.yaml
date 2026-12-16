@@ -1,0 +1,14 @@
+table_name: products
+source:
+  database: bronze
+  table: products
+target:
+  database: silver
+  table: products
+transformation:
+  mode: full_refresh
+  operations:
+    - trim_whitespace
+    - standardize_nulls
+    - validate_primary_key
+    - validate_foreign_keys
