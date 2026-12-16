@@ -2,8 +2,14 @@
 from ingestion.config_loader import load_all_configs
 from ingestion.clickhouse_client import get_clickhouse_client
 
+from observability.execution_tracker import (
+    start_execution,
+    finish_execution
+)
+
 from io import BytesIO
 from pathlib import Path
+import os
 import re
 
 import pandas as pd
@@ -15,13 +21,13 @@ from minio import Minio
 # ==========================================
 
 minio_client = Minio(
-    "localhost:9000",
-    access_key="supplyadmin",
-    secret_key="supplyflow_local_2026",
+    os.getenv("MINIO_ENDPOINT", "localhost:9000"),
+    access_key=os.environ["MINIO_ACCESS_KEY"],
+    secret_key=os.environ["MINIO_SECRET_KEY"],
     secure=False
 )
 
-BUCKET = "supplyflow"
+BUCKET = os.getenv("MINIO_BUCKET", "supplyflow")
 
 
 # ==========================================
@@ -29,7 +35,6 @@ BUCKET = "supplyflow"
 # ==========================================
 
 def validate_identifier(value):
-
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
         raise ValueError(f"Invalid SQL identifier: {value}")
 
@@ -39,13 +44,8 @@ def validate_identifier(value):
 # ==========================================
 
 def get_object_path(source_file):
-
     source_name = Path(source_file).stem
-
-    # Remove Northwind prefix
     source_name = source_name.replace("northwind.", "", 1)
-
-    # Match the naming convention used during ORC upload
     object_name = source_name.lower().replace(" ", "_")
 
     return f"bronze/{object_name}/data.orc"
@@ -56,7 +56,6 @@ def get_object_path(source_file):
 # ==========================================
 
 def read_orc_from_minio(object_name):
-
     print(f"Reading MinIO object: {object_name}")
 
     response = minio_client.get_object(
@@ -66,8 +65,7 @@ def read_orc_from_minio(object_name):
 
     try:
         file_bytes = response.read()
-        df = pd.read_orc(BytesIO(file_bytes))
-        return df
+        return pd.read_orc(BytesIO(file_bytes))
 
     finally:
         response.close()
@@ -79,7 +77,6 @@ def read_orc_from_minio(object_name):
 # ==========================================
 
 def validate_source_data(df, primary_key):
-
     missing_keys = [
         key for key in primary_key
         if key not in df.columns
@@ -116,7 +113,7 @@ def load_to_clickhouse(df, database, table, primary_key):
 
     client = get_clickhouse_client()
 
-    # 1. Verify target table exists
+    # Verify target table exists
     tables = client.query(
         """
         SELECT name
@@ -135,10 +132,10 @@ def load_to_clickhouse(df, database, table, primary_key):
             f"Target table {database}.{table} does not exist."
         )
 
-    # 2. Validate incoming source data
+    # Validate source data
     validate_source_data(df, primary_key)
 
-    # 3. Get target schema
+    # Get target schema
     result = client.query(
         f"DESCRIBE TABLE `{database}`.`{table}`"
     )
@@ -157,10 +154,9 @@ def load_to_clickhouse(df, database, table, primary_key):
             f"Source is missing target columns: {missing_columns}"
         )
 
-    # Keep only target columns in the correct order
     df = df[target_columns].copy()
 
-    # 4. Create staging table with the same schema
+    # Create staging table
     client.command(
         f"""
         CREATE TABLE IF NOT EXISTS
@@ -169,18 +165,18 @@ def load_to_clickhouse(df, database, table, primary_key):
         """
     )
 
-    # 5. Clear staging table from previous runs
+    # Clear previous staging data
     client.command(
         f"TRUNCATE TABLE `{database}`.`{staging_table}`"
     )
 
-    # 6. Insert new data
+    # Insert into staging
     client.insert_df(
         f"{database}.{staging_table}",
         df
     )
 
-    # 7. Validate staging row count
+    # Validate staging row count
     staging_count = client.query(
         f"""
         SELECT count()
@@ -194,7 +190,7 @@ def load_to_clickhouse(df, database, table, primary_key):
             f"Expected {len(df)}, found {staging_count}"
         )
 
-    # 8. Validate primary-key uniqueness
+    # Validate primary-key uniqueness
     if len(primary_key) == 1:
         key_expression = f"`{primary_key[0]}`"
     else:
@@ -204,9 +200,7 @@ def load_to_clickhouse(df, database, table, primary_key):
 
     key_counts = client.query(
         f"""
-        SELECT
-            count(),
-            uniqExact({key_expression})
+        SELECT count(), uniqExact({key_expression})
         FROM `{database}`.`{staging_table}`
         """
     ).result_rows[0]
@@ -219,7 +213,7 @@ def load_to_clickhouse(df, database, table, primary_key):
     print("Staging validation successful!")
     print("Staging records:", staging_count)
 
-    # 9. Atomically exchange tables
+    # Atomic exchange
     client.command(
         f"""
         EXCHANGE TABLES
@@ -229,7 +223,7 @@ def load_to_clickhouse(df, database, table, primary_key):
         """
     )
 
-    # 10. Verify production table
+    # Verify production table
     production_count = client.query(
         f"""
         SELECT count()
@@ -239,7 +233,6 @@ def load_to_clickhouse(df, database, table, primary_key):
 
     if production_count != len(df):
 
-        # Restore the previous production table
         client.command(
             f"""
             EXCHANGE TABLES
@@ -254,7 +247,7 @@ def load_to_clickhouse(df, database, table, primary_key):
             "Previous table restored."
         )
 
-    # 11. Drop old production table
+    # Remove old production table
     client.command(
         f"""
         DROP TABLE `{database}`.`{staging_table}`
@@ -267,7 +260,7 @@ def load_to_clickhouse(df, database, table, primary_key):
 
 
 # ==========================================
-# PROCESS ONE TABLE USING YAML CONFIG
+# PROCESS ONE TABLE
 # ==========================================
 
 def process_table(config):
@@ -281,23 +274,18 @@ def process_table(config):
     print(f"PROCESSING TABLE: {table}")
     print("=" * 55)
 
-    # Get source object path from YAML filename
     source_file = config["source"]["file"]
-
     object_name = get_object_path(source_file)
 
-    # Read source data
     df = read_orc_from_minio(object_name)
 
     print("Records read:", len(df))
 
-    # Validate ingestion mode
     if mode != "full_refresh":
         raise ValueError(
             f"Unsupported ingestion mode: {mode}"
         )
 
-    # Load into ClickHouse
     load_to_clickhouse(
         df=df,
         database=database,
@@ -305,9 +293,11 @@ def process_table(config):
         primary_key=primary_key
     )
 
+    return len(df)
+
 
 # ==========================================
-# MAIN INGESTION PIPELINE
+# MAIN BRONZE INGESTION PIPELINE
 # ==========================================
 
 def main():
@@ -326,10 +316,26 @@ def main():
     for config in configs:
 
         table = config["table_name"]
+        execution = None
 
         try:
 
-            process_table(config)
+            # Start execution tracking
+            execution = start_execution(
+                pipeline="supplyflow",
+                layer="bronze",
+                table_name=table
+            )
+
+            # Execute ingestion
+            rows_processed = process_table(config)
+
+            # Record success
+            finish_execution(
+                execution,
+                status="SUCCESS",
+                rows_processed=rows_processed
+            )
 
             successful_tables.append(table)
 
@@ -343,15 +349,25 @@ def main():
                 "error": str(error)
             })
 
-            # Continue with remaining tables
+            # Record failure
+            if execution is not None:
+                try:
+                    finish_execution(
+                        execution,
+                        status="FAILED",
+                        error_message=str(error)
+                    )
+                except Exception as tracking_error:
+                    print(
+                        "WARNING: Execution tracking failed: "
+                        f"{tracking_error}"
+                    )
+
             continue
 
-    # ======================================
-    # FINAL INGESTION REPORT
-    # ======================================
-
+    # Final report
     print("\n======================================")
-    print("INGESTION SUMMARY")
+    print("BRONZE INGESTION SUMMARY")
     print("======================================")
 
     print("Total tables:", len(configs))
@@ -370,9 +386,9 @@ def main():
         print(f"Reason: {failure['error']}")
 
     if failed_tables:
-
         raise RuntimeError(
-            f"Ingestion completed with {len(failed_tables)} failures."
+            f"Ingestion completed with "
+            f"{len(failed_tables)} failures."
         )
 
     print("\nAll Bronze tables ingested successfully!")

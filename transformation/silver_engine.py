@@ -4,6 +4,10 @@ import traceback
 import yaml
 
 from ingestion.clickhouse_client import get_clickhouse_client
+from observability.execution_tracker import (
+    start_execution,
+    finish_execution
+)
 
 
 CONFIG_DIR = Path("configs/silver")
@@ -296,6 +300,7 @@ def transform_table(client, config):
     )
 
 
+
 def main():
     client = get_clickhouse_client()
     configs = load_silver_configs()
@@ -306,16 +311,41 @@ def main():
     for config in configs:
         table = config["table_name"]
 
+        execution = start_execution(
+            pipeline="supplyflow",
+            layer="silver",
+            table_name=table
+        )
+
         try:
             transform_table(client, config)
+
+            row_count = client.query(
+                f"SELECT count() FROM silver.{table}"
+            ).result_rows[0][0]
+
+            finish_execution(
+                execution,
+                status="SUCCESS",
+                rows_processed=row_count
+            )
+
             successful.append(table)
 
         except Exception as exc:
+            finish_execution(
+                execution,
+                status="FAILED",
+                error_message=str(exc)
+            )
+
             failed.append(table)
+
             print(
                 f"FAILED: {table} - "
                 f"{type(exc).__name__}: {exc}"
             )
+
             traceback.print_exc()
 
     print("\n========== SILVER PIPELINE SUMMARY ==========")
