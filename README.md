@@ -10,6 +10,9 @@
 **SupplyFlow** is a configuration-driven data engineering platform built around the Medallion Architecture. It ingests relational data, transforms it into analytics-ready datasets, validates data quality, demonstrates synthetic multi-tenancy, and provides a basic platform health dashboard.
 
 ---
+## 🖥️ Platform Preview
+
+![SupplyFlow Monitoring Dashboard](docs/images/supplyflow-monitor.png)
 
 ## 📊 Project Progress
 
